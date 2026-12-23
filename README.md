@@ -1,77 +1,147 @@
-# SSO
+<div align="center">
 
-Máy chủ đăng nhập chung cho các ứng dụng, theo chuẩn OpenID Connect. Laravel 13, Passport (OAuth2), Fortify (tài khoản), Vue 3 + Inertia + shadcn-vue, MySQL.
+<img src="public/favicon.svg" width="72" height="72" alt="">
 
-SSO chỉ trả lời "người này là ai". Vai trò và quyền (quản lý quán, thành viên workspace…) vẫn nằm ở từng app.
+# FOSSO
 
-## Có gì
+**One account for every app.**<br>
+An open-source, self-hosted web app for single sign-on, built on OpenID Connect.
 
-- **Người dùng:** đăng ký, đăng nhập, quên mật khẩu, xác minh email, xác thực 2 bước kèm mã khôi phục, xem và đăng xuất từng thiết bị, ngắt ứng dụng, lịch sử hoạt động, email cảnh báo khi có thay đổi quan trọng hoặc thiết bị mới.
-- **Quản trị (`/admin`):** người dùng (tạo, khoá, đăng xuất từ xa, đặt lại 2 bước, cấp quyền), ứng dụng (địa chỉ, secret, xoá), nhật ký.
-- **OpenID Connect:** Authorization Code + PKCE S256, `id_token` RS256, discovery, JWKS, userinfo, refresh token, `max_age`, `prompt`, đăng xuất do app khởi tạo và back-channel logout.
+[![CI](https://github.com/maitrithanh/fosso/actions/workflows/ci.yml/badge.svg)](https://github.com/maitrithanh/fosso/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-b71724)](LICENSE)
+![Laravel 13](https://img.shields.io/badge/Laravel-13-b71724)
+![Vue 3](https://img.shields.io/badge/Vue-3-0b4650)
 
-Chưa có: SAML, đăng nhập qua Google/Facebook, passkey, giới hạn ai được vào app nào.
+**English** · [Tiếng Việt](README.vi.md)
 
-## Chạy trên máy
+<img src=".github/login.webp" width="860" alt="FOSSO sign-in page with a Đông Sơn bronze drum">
 
-Cần PHP 8.4+, Composer, Node 24+, Docker.
+</div>
+
+FOSSO is a complete identity server with its own web interface. People get one account and a page to manage it, administrators get a console, and any app that speaks OpenID Connect can use it for sign-in.
+
+- **Ready to use:** sign-in, account and admin pages are included.
+- **Standard:** apps connect through a regular OpenID Connect client library.
+- **Yours:** runs on your own server, with your data in your own MySQL database.
+
+The interface is in Vietnamese. Set `APP_NAME` to show your own brand name.
+
+## Features
+
+| For people | For administrators | For apps |
+|---|---|---|
+| Sign up, sign in, password reset, email verification | Create, lock and sign out users | Authorization Code flow with PKCE `S256` |
+| Two-factor authentication with recovery codes | Reset two-factor, grant admin access | `id_token` signed with RS256, discovery, JWKS |
+| See and sign out each device | Register apps and rotate secrets | Userinfo and refresh tokens |
+| Disconnect apps, review account activity | Search the audit log | `max_age`, `prompt`, app-initiated logout |
+| Email alerts for new devices and key changes | | Back-channel logout |
+
+SAML, social sign-in, passkeys and per-app access rules are not supported yet.
+
+## How it works
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant A as App
+    participant S as FOSSO
+    U->>A: Choose "Sign in"
+    A->>S: /oauth/authorize (PKCE, state, nonce)
+    S->>U: Ask for sign-in, only if there is no session
+    S->>A: Redirect back with a code
+    A->>S: POST /oauth/token
+    S->>A: id_token, access_token, refresh_token
+    A->>U: Signed in
+```
+
+## Quick start
+
+You need PHP 8.4+, Composer, Node 24+ and Docker.
 
 ```bash
-cp .env.example .env        # rồi đặt DB_PASSWORD
-docker compose up -d        # MySQL ở cổng 3307
+git clone https://github.com/maitrithanh/fosso.git && cd fosso
+cp .env.example .env        # then set DB_PASSWORD
+docker compose up -d        # MySQL on port 3307
 composer setup
 composer dev                # http://sso.localhost:8001
 ```
 
-Dùng `sso.localhost` thay vì `localhost` để cookie không lẫn với app chạy ở cổng khác. Email được ghi vào `storage/logs/laravel.log`.
+Open <http://sso.localhost:8001>. In development, emails are written to `storage/logs/laravel.log`.
 
-Quản trị viên đầu tiên: đăng ký như bình thường, chạy lệnh dưới, rồi bật xác thực 2 bước ở trang Bảo mật.
+To create the first administrator, sign up as usual and run the command below. Then turn on two-factor authentication on the **Bảo mật** (Security) page, which is required to open `/admin`.
 
 ```bash
-php artisan sso:admin ban@example.com
+php artisan sso:admin you@example.com
 ```
 
-Kiểm tra: `composer test` (database `sso_test`), `npm run types`, `vendor/bin/pint --test`.
+## Connect an app
 
-## Kết nối một app
+Go to **Quản trị → Ứng dụng kết nối → Thêm ứng dụng** (Admin → Connected apps → Add app). Copy the client ID, secret and discovery URL into the app's OpenID Connect library.
 
-Vào **Quản trị → Ứng dụng kết nối → Thêm ứng dụng**, chép client ID, secret và địa chỉ discovery vào thư viện OIDC của app.
-
-| Bước | Địa chỉ |
+| Step | Endpoint |
 |---|---|
-| Cấu hình tự động | `GET /.well-known/openid-configuration` |
-| Đăng nhập | `GET /oauth/authorize`, scope `openid profile email`, kèm `state`, `nonce` và PKCE `S256` (bắt buộc) |
-| Đổi mã lấy token | `POST /oauth/token` |
-| Thông tin người dùng | `GET /oauth/userinfo` |
-| Đăng xuất | `GET` hoặc `POST /oauth/logout?id_token_hint=…&post_logout_redirect_uri=…` |
+| Discovery | `GET /.well-known/openid-configuration` |
+| Sign in | `GET /oauth/authorize` with scope `openid profile email`, `state`, `nonce` and PKCE `S256` (required) |
+| Exchange the code | `POST /oauth/token` |
+| User details | `GET /oauth/userinfo` |
+| Sign out | `GET` or `POST /oauth/logout?id_token_hint=…&post_logout_redirect_uri=…` |
 
-Quy tắc phía app:
+### Integration guidelines
 
-- Lưu `sub` vào một cột riêng (ví dụ `sso_id`, unique) và tìm người dùng theo cột này. Email có thể đổi, `sub` thì không.
-- Chỉ ghép tài khoản cũ theo email ở lần đăng nhập SSO đầu tiên, khi `email_verified` là `true` và email ở app cũng đã xác minh.
-- Kiểm tra `state` và `nonce`. Nếu gửi `max_age` thì kiểm tra cả `auth_time`.
-- Muốn người dùng bị đăng xuất khỏi app khi đăng xuất SSO hoặc bị khoá: khai báo "Địa chỉ nhận tin đăng xuất", lưu `sid` cùng phiên của app. SSO sẽ `POST` tới đó một `logout_token`; kiểm tra chữ ký, `iss`, `aud`, `exp`, `events` rồi xoá phiên có `sid` tương ứng. App không khai báo thì phiên của nó sống tới khi tự hết hạn.
+- **Identify users by `sub`,** not by email. Emails can change; `sub` does not.
+- **Trust an email only when `email_verified` is `true`.**
+- **Check `state` and `nonce`.** If you send `max_age`, check `auth_time` as well.
+- **Manage roles in the app.** FOSSO confirms who someone is; each app decides what they can do.
+- **Support back-channel logout** to end app sessions together with the FOSSO session:
+  1. Register the app's logout URL in FOSSO and store `sid` with the app's session.
+  2. When FOSSO posts a `logout_token`, verify its signature, `iss`, `aud`, `exp` and `events`.
+  3. Delete the session with that `sid`.
 
-## Đưa lên máy chủ
+  Without this, app sessions last until they expire.
+
+## Deploy
+
+1. Create the signing keys, then write each one on a single line with `\n`:
+
+   ```bash
+   openssl genrsa -out private.pem 4096 && openssl rsa -in private.pem -pubout -out public.pem
+   awk 'BEGIN{ORS="\\n"}1' private.pem
+   awk 'BEGIN{ORS="\\n"}1' public.pem
+   ```
+
+2. Copy the settings file and fill in `APP_KEY`, `APP_URL`, the signing keys, `DB_PASSWORD` and `MAIL_*`:
+
+   ```bash
+   cp .env.production.example .env.production
+   ```
+
+3. Start the web, worker, scheduler and MySQL services, then create an administrator from an account that has signed up:
+
+   ```bash
+   docker compose -f compose.prod.yaml --env-file .env.production up -d --build
+   docker compose -f compose.prod.yaml --env-file .env.production exec web php artisan sso:admin you@example.com
+   ```
+
+4. Put an HTTPS reverse proxy such as Caddy or Nginx in front of `127.0.0.1:8080`. Forward `Host` and `X-Forwarded-Proto`, and **overwrite** `X-Forwarded-For` with the real client IP. Sign-in limits and the audit log rely on it.
+
+### Operations
+
+- **Keep the worker running.** Logout notices and alert emails go through the queue.
+- **Back up** the database, `APP_KEY` and the signing keys. Losing `APP_KEY` breaks two-factor authentication for everyone.
+- **Monitor** `GET /up` and the `failed_jobs` table.
+- **Rotate signing keys** by moving the old public key to `PASSPORT_PREVIOUS_PUBLIC_KEY`, setting the new pair and restarting. Old `id_token`s still verify. Old access tokens stop working, so apps must use their refresh tokens. Without Docker, run `php artisan sso:rotate-keys`.
+- **Rate limit:** `POST /oauth/token` accepts 60 requests per minute from each IP.
+
+## Development
 
 ```bash
-cp .env.production.example .env.production   # điền APP_KEY, APP_URL, khoá ký, DB_PASSWORD, MAIL_*
-docker compose -f compose.prod.yaml --env-file .env.production up -d --build
-docker compose -f compose.prod.yaml --env-file .env.production exec web php artisan sso:admin ban@example.com
+composer test               # uses the sso_test database
+npm run types
+vendor/bin/pint --test
 ```
 
-Tạo khoá ký, rồi viết mỗi khoá trên một dòng với `\n`:
+Built with Laravel 13, Passport, Fortify, Inertia, Vue 3, shadcn-vue, Tailwind CSS and MySQL.
 
-```bash
-openssl genrsa -out private.pem 4096 && openssl rsa -in private.pem -pubout -out public.pem
-awk 'BEGIN{ORS="\\n"}1' private.pem
-```
+## License
 
-Lệnh trên chạy bốn dịch vụ: web (cổng 8080, chỉ nghe trên `127.0.0.1`), worker, scheduler và MySQL. Đặt một reverse proxy có HTTPS (Caddy, Nginx) phía trước, chuyển tiếp `Host`, `X-Forwarded-For` và `X-Forwarded-Proto`. Proxy phải **ghi đè** `X-Forwarded-For` bằng IP thật, vì giới hạn số lần đăng nhập và nhật ký dựa vào nó.
-
-- **Worker bắt buộc phải chạy**: tin đăng xuất và email cảnh báo đi qua hàng đợi.
-- **Sao lưu** database, `APP_KEY` và khoá ký. Mất `APP_KEY` thì xác thực 2 bước của mọi người hỏng.
-- **Theo dõi** `GET /up` và bảng `failed_jobs`.
-- **Đổi khoá ký**: chuyển khoá công khai cũ sang `PASSPORT_PREVIOUS_PUBLIC_KEY`, đặt cặp khoá mới, khởi động lại. `id_token` cũ vẫn kiểm tra được; access token cũ hết hiệu lực, app dùng refresh token để lấy cái mới. Chạy không có Docker thì dùng `php artisan sso:rotate-keys`.
-- `POST /oauth/token` giới hạn 60 lần mỗi phút cho mỗi IP máy chủ gọi tới.
-# fosso
+[MIT](LICENSE) © 2026 maitrithanh

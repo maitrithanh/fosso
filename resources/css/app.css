@@ -1,0 +1,84 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+:root {
+    --radius: 0.5rem;
+    --ink: #6e2227;
+    --background: #fcf7ee;
+    --foreground: #321e1c;
+    --card: #fffdf9;
+    --card-foreground: #321e1c;
+    --popover: #fffdf9;
+    --popover-foreground: #321e1c;
+    --primary: #b71724;
+    --primary-foreground: #ffffff;
+    --secondary: #f6e4e1;
+    --secondary-foreground: #741d24;
+    --muted: #f2e9e0;
+    --muted-foreground: #6e5752;
+    --accent: #f7e9e5;
+    --accent-foreground: #321e1c;
+    --destructive: #b3261e;
+    --success: #17663a;
+    --warning: #8a5300;
+    --border: #e6d9d1;
+    --input: #9c8278;
+    --ring: #b71724;
+}
+
+@theme inline {
+    --font-sans: 'Google Sans', ui-sans-serif, system-ui, sans-serif;
+    --radius-sm: calc(var(--radius) - 4px);
+    --radius-md: calc(var(--radius) - 2px);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) + 4px);
+    --color-ink: var(--ink);
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-destructive: var(--destructive);
+    --color-success: var(--success);
+    --color-warning: var(--warning);
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+}
+
+@layer base {
+    * {
+        @apply border-border outline-ring/50;
+    }
+
+    html {
+        color-scheme: only light;
+    }
+
+    body {
+        @apply bg-background font-sans text-foreground antialiased;
+    }
+
+    button:not(:disabled),
+    [role='button']:not(:disabled) {
+        cursor: pointer;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        ::before,
+        ::after {
+            animation-duration: 0.01ms !important;
+            transition-duration: 0.01ms !important;
+        }
+    }
+}

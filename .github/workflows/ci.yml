@@ -1,0 +1,26 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env: { MYSQL_DATABASE: sso_test, MYSQL_USER: sso, MYSQL_PASSWORD: ci, MYSQL_RANDOM_ROOT_PASSWORD: "yes" }
+        ports: ["3307:3306"]
+        options: --health-cmd="mysqladmin ping" --health-interval=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: "8.4", extensions: pdo_mysql, coverage: none }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: cp .env.example .env && sed -i 's/^DB_PASSWORD=.*/DB_PASSWORD=ci/' .env
+      - run: composer install --no-interaction --prefer-dist && php artisan key:generate
+      - run: npm ci && npm run types && npm run build
+      - run: vendor/bin/pint --test
+      - run: php artisan test
+      - run: composer audit && npm audit --audit-level=high
